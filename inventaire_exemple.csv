@@ -1,0 +1,4 @@
+ip,hostname,os,version
+192.0.2.10,serveur-ubuntu,Ubuntu,20.04
+198.51.100.20,serveur-debian,Debian,10
+203.0.113.30,serveur-redhat,Red Hat Enterprise Linux,7
