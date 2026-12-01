@@ -20,7 +20,7 @@ def _linux_cpu_times() -> tuple[int, int]:
     if not fields or fields[0] != "cpu" or len(fields) < 5:
         raise RuntimeError("Données CPU indisponibles dans /proc/stat.")
     values = [int(value) for value in fields[1:]]
-    return sum(values), values[3] + (values[4] if len(values) > 4 else 0)
+    return sum(values[:8]), values[3] + (values[4] if len(values) > 4 else 0)
 
 
 def _windows_filetime_value(value: Any) -> int:
@@ -164,7 +164,7 @@ def _uptime() -> tuple[float, str]:
 def collect_metrics(names: list[str], interval: float = 0.1) -> list[dict[str, object]]:
     """Lit les métriques demandées; chaque échec est conservé dans le résultat."""
     if interval <= 0 or interval > 10:
-        raise ValueError("L'intervalle CPU doit être compris entre 0 et 10 secondes.")
+        raise ValueError("L'intervalle CPU doit être supérieur à 0 et inférieur ou égal à 10 secondes.")
     unknown = sorted(set(names) - set(METRIC_NAMES))
     if unknown:
         raise ValueError(f"Métrique(s) inconnue(s) : {', '.join(unknown)}")
