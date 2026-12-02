@@ -1,0 +1,156 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-02T13:19:26Z",
+  "module": "audit_obsolescence",
+  "status": "critical",
+  "exit_code": 2,
+  "summary": {
+    "total": 14,
+    "obsolete": 10,
+    "expiring_soon": 0,
+    "supported": 1,
+    "unknown_or_ambiguous": 3
+  },
+  "items": [
+    {
+      "ip": "192.168.10.2",
+      "hostname": "ESXI-LILLE-01",
+      "os": "esxi",
+      "version": "6.5",
+      "eol_date": "2022-10-15",
+      "status": "Obsolète",
+      "source": "https://endoflife.date/esxi",
+      "notes": "Cycle 6.5"
+    },
+    {
+      "ip": "192.168.10.254",
+      "hostname": "FW-LILLE-01",
+      "os": "fortigate",
+      "version": "80D",
+      "eol_date": "2022-07-15",
+      "status": "Obsolète",
+      "source": "https://support.fortinet.com/Information/ProductLifeCycle.aspx",
+      "notes": "Cycle 80D"
+    },
+    {
+      "ip": "192.168.20.254",
+      "hostname": "RT-WH1-01",
+      "os": "draytek-vigor",
+      "version": "2860",
+      "eol_date": "2021-12-31",
+      "status": "Obsolète",
+      "source": "https://www.draytek.com/support/product-life-cycle/",
+      "notes": "Cycle 2860"
+    },
+    {
+      "ip": "192.168.30.254",
+      "hostname": "RT-WH2-01",
+      "os": "draytek-vigor",
+      "version": "2860",
+      "eol_date": "2021-12-31",
+      "status": "Obsolète",
+      "source": "https://www.draytek.com/support/product-life-cycle/",
+      "notes": "Cycle 2860"
+    },
+    {
+      "ip": "192.168.40.254",
+      "hostname": "RT-WH3-01",
+      "os": "draytek-vigor",
+      "version": "2860",
+      "eol_date": "2021-12-31",
+      "status": "Obsolète",
+      "source": "https://www.draytek.com/support/product-life-cycle/",
+      "notes": "Cycle 2860"
+    },
+    {
+      "ip": "192.168.10.40",
+      "hostname": "IPBX-VM",
+      "os": "centos",
+      "version": "7",
+      "eol_date": "2024-06-30",
+      "status": "Obsolète",
+      "source": "https://endoflife.date/centos",
+      "notes": "Cycle 7"
+    },
+    {
+      "ip": "192.168.10.21",
+      "hostname": "WMS-DB",
+      "os": "ubuntu",
+      "version": "20.04",
+      "eol_date": "2025-05-31",
+      "status": "Obsolète",
+      "source": "https://endoflife.date/ubuntu",
+      "notes": "Cycle 20.04"
+    },
+    {
+      "ip": "192.168.10.22",
+      "hostname": "WMS-APP",
+      "os": "ubuntu",
+      "version": "20.04",
+      "eol_date": "2025-05-31",
+      "status": "Obsolète",
+      "source": "https://endoflife.date/ubuntu",
+      "notes": "Cycle 20.04"
+    },
+    {
+      "ip": "192.168.10.10",
+      "hostname": "DC01",
+      "os": "windows-server",
+      "version": "Non précisée",
+      "eol_date": "",
+      "status": "Version non trouvée",
+      "source": "https://endoflife.date/windows-server",
+      "notes": "Aucun cycle correspondant à « Non précisée »"
+    },
+    {
+      "ip": "192.168.10.11",
+      "hostname": "DC02",
+      "os": "windows-server",
+      "version": "Non précisée",
+      "eol_date": "",
+      "status": "Version non trouvée",
+      "source": "https://endoflife.date/windows-server",
+      "notes": "Aucun cycle correspondant à « Non précisée »"
+    },
+    {
+      "ip": "192.168.10.50",
+      "hostname": "SUPER-01",
+      "os": "windows-server",
+      "version": "Non précisée",
+      "eol_date": "",
+      "status": "Version non trouvée",
+      "source": "https://endoflife.date/windows-server",
+      "notes": "Aucun cycle correspondant à « Non précisée »"
+    },
+    {
+      "ip": "192.168.20.0/24",
+      "hostname": "POSTES-QUAIS-W7",
+      "os": "windows",
+      "version": "7",
+      "eol_date": "2020-01-14",
+      "status": "Obsolète",
+      "source": "https://endoflife.date/windows",
+      "notes": "Cycle 7"
+    },
+    {
+      "ip": "192.168.20.0/24",
+      "hostname": "POSTES-QUAIS-W10",
+      "os": "windows",
+      "version": "10-22h2",
+      "eol_date": "2025-10-14",
+      "status": "Obsolète",
+      "source": "https://endoflife.date/windows",
+      "notes": "Cycle 10-22h2"
+    },
+    {
+      "ip": "192.168.10.0/24",
+      "hostname": "POSTES-SIEGE-W11",
+      "os": "windows",
+      "version": "11-25h2",
+      "eol_date": "2027-10-12",
+      "status": "Support actif",
+      "source": "https://endoflife.date/windows",
+      "notes": "Cycle 11-25h2"
+    }
+  ]
+}

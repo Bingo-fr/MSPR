@@ -1,0 +1,15 @@
+﻿ip,hostname,os,version,eol_date,status,source,notes
+192.168.10.2,ESXI-LILLE-01,esxi,6.5,2022-10-15,Obsolète,https://endoflife.date/esxi,Cycle 6.5
+192.168.10.254,FW-LILLE-01,fortigate,80D,2022-07-15,Obsolète,https://support.fortinet.com/Information/ProductLifeCycle.aspx,Cycle 80D
+192.168.20.254,RT-WH1-01,draytek-vigor,2860,2021-12-31,Obsolète,https://www.draytek.com/support/product-life-cycle/,Cycle 2860
+192.168.30.254,RT-WH2-01,draytek-vigor,2860,2021-12-31,Obsolète,https://www.draytek.com/support/product-life-cycle/,Cycle 2860
+192.168.40.254,RT-WH3-01,draytek-vigor,2860,2021-12-31,Obsolète,https://www.draytek.com/support/product-life-cycle/,Cycle 2860
+192.168.10.40,IPBX-VM,centos,7,2024-06-30,Obsolète,https://endoflife.date/centos,Cycle 7
+192.168.10.21,WMS-DB,ubuntu,20.04,2025-05-31,Obsolète,https://endoflife.date/ubuntu,Cycle 20.04
+192.168.10.22,WMS-APP,ubuntu,20.04,2025-05-31,Obsolète,https://endoflife.date/ubuntu,Cycle 20.04
+192.168.10.10,DC01,windows-server,Non précisée,,Version non trouvée,https://endoflife.date/windows-server,Aucun cycle correspondant à « Non précisée »
+192.168.10.11,DC02,windows-server,Non précisée,,Version non trouvée,https://endoflife.date/windows-server,Aucun cycle correspondant à « Non précisée »
+192.168.10.50,SUPER-01,windows-server,Non précisée,,Version non trouvée,https://endoflife.date/windows-server,Aucun cycle correspondant à « Non précisée »
+192.168.20.0/24,POSTES-QUAIS-W7,windows,7,2020-01-14,Obsolète,https://endoflife.date/windows,Cycle 7
+192.168.20.0/24,POSTES-QUAIS-W10,windows,10-22h2,2025-10-14,Obsolète,https://endoflife.date/windows,Cycle 10-22h2
+192.168.10.0/24,POSTES-SIEGE-W11,windows,11-25h2,2027-10-12,Support actif,https://endoflife.date/windows,Cycle 11-25h2

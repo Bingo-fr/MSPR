@@ -1,9 +1,10 @@
-"""Découverte réseau autorisée et rapport d'obsolescence des systèmes."""
+"""Découverte réseau autorisée, liste des versions EOL et rapport d'obsolescence des systèmes."""
 
 from __future__ import annotations
 
 import argparse
 import csv
+from datetime import date, datetime, timezone
 import ipaddress
 import json
 import re
@@ -13,13 +14,13 @@ import sys
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
 from pathlib import Path
 from typing import Any
 
 
 API_URL = "https://endoflife.date/api/{product}.json"
 API_SOURCE = "https://endoflife.date"
+DEFAULT_OFFLINE_CATALOG = Path(__file__).resolve().parent / "data" / "eol_catalog.json"
 DEFAULT_PORTS = (22, 80, 443, 445, 3389, 5985)
 MAX_HOSTS = 4096
 SCAN_FIELDS = (
@@ -43,6 +44,7 @@ REPORT_FIELDS = (
 )
 
 PRODUCT_ALIASES = (
+    ("windows-server", "windows-server"),
     ("windows server", "windows-server"),
     ("red hat enterprise linux", "rhel"),
     ("rhel", "rhel"),
@@ -53,11 +55,17 @@ PRODUCT_ALIASES = (
     ("rocky linux", "rocky-linux"),
     ("almalinux", "almalinux"),
     ("fedora", "fedora"),
+    ("vmware esxi", "esxi"),
+    ("esxi", "esxi"),
+    ("mysql", "mysql"),
+    ("fortigate", "fortigate"),
+    ("draytek-vigor", "draytek-vigor"),
+    ("draytek", "draytek-vigor"),
 )
 
 
 def product_for_os(os_name: str) -> str | None:
-    """Associe un nom d'OS courant à un produit endoflife.date connu."""
+    """Associe un nom d'OS courant à un produit endoflife.date ou catalogue connu."""
     normalized = " ".join(os_name.casefold().split())
     for alias, product in PRODUCT_ALIASES:
         if re.search(rf"(?<![\w]){re.escape(alias)}(?![\w])", normalized):
@@ -78,6 +86,23 @@ def fetch_releases(product: str, timeout: float = 10.0) -> list[dict[str, Any]]:
     ):
         raise ValueError(f"Réponse EOL invalide pour le produit « {product} ».")
     return payload
+
+
+def load_offline_releases(
+    product: str,
+    catalog_path: Path | None = None,
+) -> tuple[list[dict[str, Any]], str]:
+    """Charge les cycles EOL depuis le catalogue local de secours (mode hors-ligne)."""
+    path = catalog_path or DEFAULT_OFFLINE_CATALOG
+    if not path.is_file():
+        raise FileNotFoundError(f"Catalogue EOL hors-ligne introuvable : {path}")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    products = payload.get("products", {})
+    entry = products.get(product)
+    if not isinstance(entry, dict) or not isinstance(entry.get("cycles"), list):
+        raise ValueError(f"Produit « {product} » absent du catalogue hors-ligne {path}.")
+    source_url = str(entry.get("source_url") or f"catalogue-local:{path.name}")
+    return entry["cycles"], source_url
 
 
 def match_release(version: str, releases: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -142,8 +167,55 @@ def eol_status(eol_value: Any, today: date | None = None) -> tuple[str, str]:
     return eol_date.isoformat(), status
 
 
+def list_os_versions(
+    os_name: str,
+    offline: bool = False,
+    catalog_path: Path | None = None,
+    today: date | None = None,
+) -> dict[str, Any]:
+    """Liste toutes les versions connues d'un OS et leurs dates de fin de vie (EOL)."""
+    product = product_for_os(os_name)
+    if not product:
+        raise ValueError(
+            f"OS non pris en charge : {os_name!r}. "
+            "Exemples : Ubuntu, Debian, CentOS, Windows Server, Windows, ESXi, MySQL."
+        )
+    if offline:
+        releases, source = load_offline_releases(product, catalog_path)
+    else:
+        try:
+            releases = fetch_releases(product)
+            source = API_SOURCE
+        except (OSError, urllib.error.URLError, ValueError):
+            releases, source = load_offline_releases(product, catalog_path)
+
+    items: list[dict[str, Any]] = []
+    for rel in releases:
+        eol_date, status = eol_status(rel.get("eol"), today)
+        items.append(
+            {
+                "cycle": str(rel.get("cycle", "")),
+                "release_date": str(rel.get("releaseDate") or ""),
+                "eol_date": eol_date,
+                "extended_support": str(rel.get("extendedSupport") or ""),
+                "lts": bool(rel.get("lts", False)),
+                "status": status,
+            }
+        )
+    return {
+        "schema_version": "1.0",
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "module": "audit_versions",
+        "os_requested": os_name,
+        "product": product,
+        "source": source,
+        "count": len(items),
+        "versions": items,
+    }
+
+
 def load_inventory(path: Path) -> list[dict[str, str]]:
-    """Lit et valide l'inventaire CSV fourni par l'utilisateur."""
+    """Lit et valide l'inventaire CSV fourni par l'utilisateur (IP unique ou plage CIDR)."""
     with path.open("r", encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source)
         required = {"ip", "os", "version"}
@@ -156,10 +228,19 @@ def load_inventory(path: Path) -> list[dict[str, str]]:
         rows: list[dict[str, str]] = []
         for line_number, row in enumerate(reader, start=2):
             ip_value = (row.get("ip") or "").strip()
+            valid_ip = False
             try:
                 ipaddress.ip_address(ip_value)
-            except ValueError as exc:
-                raise ValueError(f"Adresse IP invalide à la ligne {line_number} : {ip_value!r}.") from exc
+                valid_ip = True
+            except ValueError:
+                if "/" in ip_value:
+                    try:
+                        ipaddress.ip_network(ip_value, strict=False)
+                        valid_ip = True
+                    except ValueError:
+                        valid_ip = False
+            if not valid_ip:
+                raise ValueError(f"Adresse IP invalide à la ligne {line_number} : {ip_value!r}.")
             rows.append(
                 {
                     "ip": ip_value,
@@ -174,9 +255,11 @@ def load_inventory(path: Path) -> list[dict[str, str]]:
 def create_report(
     inventory: list[dict[str, str]],
     today: date | None = None,
+    offline: bool = False,
+    catalog_path: Path | None = None,
 ) -> list[dict[str, str]]:
-    """Enrichit un inventaire à l'aide des dates publiées par endoflife.date."""
-    releases_by_product: dict[str, list[dict[str, Any]]] = {}
+    """Enrichit un inventaire à l'aide des dates publiées par endoflife.date (ou catalogue local)."""
+    releases_by_product: dict[str, tuple[list[dict[str, Any]], str]] = {}
     results: list[dict[str, str]] = []
     for item in inventory:
         product = product_for_os(item["os"])
@@ -192,15 +275,18 @@ def create_report(
             continue
 
         if product not in releases_by_product:
-            releases_by_product[product] = fetch_releases(product)
-        releases = releases_by_product[product]
+            if offline:
+                releases_by_product[product] = load_offline_releases(product, catalog_path)
+            else:
+                releases_by_product[product] = (fetch_releases(product), API_SOURCE)
+        releases, source = releases_by_product[product]
         try:
             release = match_release(item["version"], releases)
         except ValueError as exc:
             result.update(
                 eol_date="",
                 status="Version ambiguë",
-                source=API_SOURCE,
+                source=source,
                 notes=str(exc),
             )
             results.append(result)
@@ -209,7 +295,7 @@ def create_report(
             result.update(
                 eol_date="",
                 status="Version non trouvée",
-                source=API_SOURCE,
+                source=source,
                 notes=f"Aucun cycle correspondant à « {item['version']} »",
             )
         else:
@@ -219,19 +305,60 @@ def create_report(
             result.update(
                 eol_date=eol_date,
                 status=status,
-                source=API_SOURCE,
+                source=source,
                 notes=f"Cycle {cycle}" + (f" — {label}" if label else ""),
             )
         results.append(result)
     return results
 
 
+def summarize_report(rows: list[dict[str, str]]) -> dict[str, Any]:
+    """Construit une synthèse JSON horodatée et un code retour supervision (0/1/2)."""
+    obsolete = sum(1 for r in rows if r.get("status") == "Obsolète")
+    expiring = sum(1 for r in rows if "Fin de support" in r.get("status", ""))
+    supported = sum(1 for r in rows if r.get("status") == "Support actif")
+    unknown = len(rows) - obsolete - expiring - supported
+
+    if obsolete > 0:
+        status = "critical"
+        exit_code = 2
+    elif expiring > 0 or unknown > 0:
+        status = "warning"
+        exit_code = 1
+    else:
+        status = "ok"
+        exit_code = 0
+
+    return {
+        "schema_version": "1.0",
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "module": "audit_obsolescence",
+        "status": status,
+        "exit_code": exit_code,
+        "summary": {
+            "total": len(rows),
+            "obsolete": obsolete,
+            "expiring_soon": expiring,
+            "supported": supported,
+            "unknown_or_ambiguous": unknown,
+        },
+        "items": rows,
+    }
+
+
 def write_csv(path: Path, fields: tuple[str, ...], rows: list[dict[str, str]]) -> None:
     """Écrit un CSV lisible par tableur, avec encodage UTF-8."""
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8-sig", newline="") as destination:
         writer = csv.DictWriter(destination, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
+
+
+def write_json_file(path: Path, payload: dict[str, Any]) -> None:
+    """Écrit un document JSON UTF-8 indenté en créant les dossiers parents si nécessaire."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def ping_ttl(address: str, timeout: float) -> int | None:
@@ -339,19 +466,34 @@ def scan_network(network: str, timeout: float, max_hosts: int) -> list[dict[str,
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Découverte IPv4 autorisée et rapport d'obsolescence des OS."
+        description="Découverte IPv4 autorisée, versions EOL et rapport d'obsolescence des OS."
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
     scan = commands.add_parser("scan", help="Découvrir les hôtes d'une plage IPv4")
-    scan.add_argument("--cidr", required=True, help="Plage autorisée, par ex. 192.0.2.0/29")
+    scan.add_argument("--cidr", required=True, help="Plage autorisée, par ex. 192.168.10.0/24")
     scan.add_argument("--output", type=Path, default=Path("inventaire_scan.csv"))
+    scan.add_argument("--json-output", type=Path, default=None, help="Export JSON horodaté optionnel")
     scan.add_argument("--timeout", type=float, default=1.0)
     scan.add_argument("--max-hosts", type=int, default=MAX_HOSTS)
+
+    versions = commands.add_parser("versions", help="Lister les versions et dates EOL d'un OS donné")
+    versions.add_argument("--os", dest="os_name", required=True, help="Ex. Ubuntu, Windows Server, ESXi, CentOS")
+    versions.add_argument("--offline", action="store_true", help="Utiliser le catalogue local data/eol_catalog.json")
+    versions.add_argument("--catalog", type=Path, default=None, help="Chemin d'un catalogue EOL JSON personnalisé")
+    versions.add_argument("--json-output", type=Path, default=None, help="Enregistrer la sortie au format JSON")
 
     report = commands.add_parser("report", help="Générer un rapport EOL depuis un inventaire CSV")
     report.add_argument("--inventory", type=Path, required=True)
     report.add_argument("--output", type=Path, default=Path("rapport_obsolescence.csv"))
+    report.add_argument("--json-output", type=Path, default=None, help="Export JSON horodaté avec synthèse")
+    report.add_argument("--offline", action="store_true", help="Utiliser le catalogue EOL local hors-ligne")
+    report.add_argument("--catalog", type=Path, default=None, help="Chemin d'un catalogue EOL JSON personnalisé")
+    report.add_argument(
+        "--supervision-exit",
+        action="store_true",
+        help="Retourner le code supervision (0=OK, 1=WARNING, 2=CRITICAL si équipement obsolète).",
+    )
     return parser
 
 
@@ -365,12 +507,39 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--max-hosts doit être supérieur à zéro.")
             rows = scan_network(args.cidr, args.timeout, args.max_hosts)
             write_csv(args.output, SCAN_FIELDS, rows)
+            if args.json_output is not None:
+                payload = {
+                    "schema_version": "1.0",
+                    "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+                    "module": "audit_scan",
+                    "cidr": args.cidr,
+                    "host_count": len(rows),
+                    "hosts": rows,
+                }
+                write_json_file(args.json_output, payload)
             print(f"{len(rows)} hôte(s) joignable(s) écrit(s) dans {args.output}.")
+        elif args.command == "versions":
+            payload = list_os_versions(args.os_name, offline=args.offline, catalog_path=args.catalog)
+            if args.json_output is not None:
+                write_json_file(args.json_output, payload)
+                print(f"{payload['count']} version(s) de {payload['product']} écrites dans {args.json_output}.")
+            else:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
         else:
             inventory = load_inventory(args.inventory)
-            rows = create_report(inventory)
+            rows = create_report(inventory, offline=args.offline, catalog_path=args.catalog)
             write_csv(args.output, REPORT_FIELDS, rows)
-            print(f"Rapport de {len(rows)} équipement(s) écrit dans {args.output}.")
+            summary = summarize_report(rows)
+            if args.json_output is not None:
+                write_json_file(args.json_output, summary)
+            print(
+                f"Rapport de {len(rows)} équipement(s) écrit dans {args.output} "
+                f"(obsolètes={summary['summary']['obsolete']}, "
+                f"supportés={summary['summary']['supported']}, "
+                f"inconnus={summary['summary']['unknown_or_ambiguous']})."
+            )
+            if args.supervision_exit:
+                return int(summary["exit_code"])
     except (OSError, RuntimeError, urllib.error.URLError, ValueError) as exc:
         print(f"Erreur : {exc}", file=sys.stderr)
         return 2

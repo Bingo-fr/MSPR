@@ -1,0 +1,15 @@
+hostname,ip,site,role,os,version,criticite,remarques
+ESXI-LILLE-01,192.168.10.2,Siège (Lille),Hyperviseur Dell PowerEdge R630 (128 Go RAM),esxi,6.5,Critique,Hôte unique de toutes les VMs centrales (Annexe B)
+FW-LILLE-01,192.168.10.254,Siège (Lille),Pare-feu périmètre Fortinet FortiGate 80D,fortigate,80D,Critique,Matériel EoS/EoL constructeur - terminaison VPN site-à-site
+RT-WH1-01,192.168.20.254,Entrepôt WH1 (Lens),Routeur/pare-feu DrayTek Vigor 2860,draytek-vigor,2860,Élevée,VPN site-à-site sans lien de secours documenté
+RT-WH2-01,192.168.30.254,Entrepôt WH2 (Valenciennes),Routeur/pare-feu DrayTek Vigor 2860,draytek-vigor,2860,Élevée,QoS/VLAN non documentés
+RT-WH3-01,192.168.40.254,Entrepôt WH3 (Arras),Routeur/pare-feu DrayTek Vigor 2860,draytek-vigor,2860,Élevée,Impression d'étiquettes critique
+IPBX-VM,192.168.10.40,Siège (Lille),Serveur logiciel de téléphonie (IPBX),centos,7,Critique,SPOF téléphonie (Annexe C - édition CentOS à confirmer)
+WMS-DB,192.168.10.21,Siège (Lille),Base MySQL du système d'entrepôt (WMS),ubuntu,20.04,Critique,Base cœur de métier - arrêt réception/expédition si indisponible
+WMS-APP,192.168.10.22,Siège (Lille),Application WMS,ubuntu,20.04,Critique,Serveur applicatif critique (Annexe C)
+DC01,192.168.10.10,Siège (Lille),Contrôleur de domaine principal (AD/DNS),windows-server,Non précisée,Critique,Édition Windows Server non précisée dans l'Annexe C - audit WinRM requis
+DC02,192.168.10.11,Siège (Lille),Contrôleur de domaine secondaire (AD/DNS),windows-server,Non précisée,Critique,Édition Windows Server non précisée dans l'Annexe C - audit WinRM requis
+SUPER-01,192.168.10.50,Siège (Lille),Serveur de supervision technique (Zabbix),windows-server,Non précisée,Moyenne,Édition Windows Server non précisée dans l'Annexe C - supervision partielle
+POSTES-QUAIS-W7,192.168.20.0/24,Entrepôts WH1-WH3,Terminaux légers quais (parc ~65 postes mixtes),windows,7,Élevée,Postes Windows 7 aux quais (Annexe B) - risque cyber majeur
+POSTES-QUAIS-W10,192.168.20.0/24,Entrepôts WH1-WH3,Terminaux légers quais Windows 10,windows,10-22h2,Élevée,Fin de support standard Windows 10 (22H2) dépassée
+POSTES-SIEGE-W11,192.168.10.0/24,Siège (Lille),Postes fixes bureautiques siège,windows,11-25h2,Normale,Postes Windows 11 au siège (version 25H2 prise en référence)
