@@ -1,0 +1,7 @@
+# Dépendances optionnelles pour les fonctions distantes avancées
+# (Le cœur local, l'audit d'obsolescence, la CLI et les tests unitaires
+# fonctionnent en Python 3.10+ avec la bibliothèque standard uniquement.)
+pymysql>=1.1.0
+paramiko>=3.4.0
+pywinrm>=0.4.3
+dnspython>=2.6.0

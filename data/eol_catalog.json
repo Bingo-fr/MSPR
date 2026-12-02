@@ -1,0 +1,100 @@
+{
+  "_metadata": {
+    "source": "endoflife.date + bulletins officiels éditeurs/constructeurs (Canonical, Microsoft, Red Hat/CentOS, VMware/Broadcom, Fortinet, DrayTek, Oracle MySQL)",
+    "valid_as_of": "2026-12-01",
+    "notes": "Catalogue local de référence utilisé en mode hors-ligne ou en secours lorsque l'API https://endoflife.date/api est inaccessible (ex. réseau isolé ou pare-feu filtré)."
+  },
+  "products": {
+    "ubuntu": {
+      "label": "Ubuntu Linux",
+      "source_url": "https://endoflife.date/ubuntu",
+      "cycles": [
+        {"cycle": "24.04", "lts": true, "releaseDate": "2024-04-25", "eol": "2029-05-31", "extendedSupport": "2034-04-25"},
+        {"cycle": "22.04", "lts": true, "releaseDate": "2022-04-21", "eol": "2027-06-01", "extendedSupport": "2032-04-01"},
+        {"cycle": "20.04", "lts": true, "releaseDate": "2020-04-23", "eol": "2025-05-31", "extendedSupport": "2030-04-02"},
+        {"cycle": "18.04", "lts": true, "releaseDate": "2018-04-26", "eol": "2023-05-31", "extendedSupport": "2028-04-01"},
+        {"cycle": "16.04", "lts": true, "releaseDate": "2016-04-21", "eol": "2021-04-30", "extendedSupport": "2026-04-30"}
+      ]
+    },
+    "debian": {
+      "label": "Debian GNU/Linux",
+      "source_url": "https://endoflife.date/debian",
+      "cycles": [
+        {"cycle": "13", "lts": false, "releaseDate": "2025-08-09", "eol": "2028-08-09", "extendedSupport": "2030-06-30"},
+        {"cycle": "12", "lts": false, "releaseDate": "2023-06-10", "eol": "2026-06-10", "extendedSupport": "2028-06-30"},
+        {"cycle": "11", "lts": false, "releaseDate": "2021-08-14", "eol": "2024-08-14", "extendedSupport": "2026-08-31"},
+        {"cycle": "10", "lts": false, "releaseDate": "2019-07-06", "eol": "2022-09-10", "extendedSupport": "2024-06-30"}
+      ]
+    },
+    "centos": {
+      "label": "CentOS Linux",
+      "source_url": "https://endoflife.date/centos",
+      "cycles": [
+        {"cycle": "8", "lts": false, "releaseDate": "2019-09-24", "eol": "2021-12-31"},
+        {"cycle": "7", "lts": false, "releaseDate": "2014-07-07", "eol": "2024-06-30"},
+        {"cycle": "6", "lts": false, "releaseDate": "2011-07-10", "eol": "2020-11-30"}
+      ]
+    },
+    "windows-server": {
+      "label": "Microsoft Windows Server",
+      "source_url": "https://endoflife.date/windows-server",
+      "cycles": [
+        {"cycle": "2025", "lts": true, "releaseDate": "2024-11-01", "support": "2029-10-09", "eol": "2034-10-10"},
+        {"cycle": "2022", "lts": true, "releaseDate": "2021-08-18", "support": "2026-10-13", "eol": "2031-10-14"},
+        {"cycle": "2019", "lts": true, "releaseDate": "2018-11-13", "support": "2024-01-09", "eol": "2029-01-09"},
+        {"cycle": "2016", "lts": true, "releaseDate": "2016-10-15", "support": "2022-01-11", "eol": "2027-01-12"},
+        {"cycle": "2012-r2", "lts": true, "releaseDate": "2013-11-25", "support": "2018-10-09", "eol": "2023-10-10"},
+        {"cycle": "2012", "lts": true, "releaseDate": "2012-10-30", "support": "2018-10-09", "eol": "2023-10-10"}
+      ]
+    },
+    "windows": {
+      "label": "Microsoft Windows (Postes clients)",
+      "source_url": "https://endoflife.date/windows",
+      "cycles": [
+        {"cycle": "11-25h2", "lts": false, "releaseDate": "2025-10-01", "eol": "2027-10-12"},
+        {"cycle": "11-24h2", "lts": false, "releaseDate": "2024-10-01", "eol": "2026-10-13", "extendedSupport": "2027-10-12"},
+        {"cycle": "11-23h2", "lts": false, "releaseDate": "2023-10-31", "eol": "2025-11-11", "extendedSupport": "2026-11-10"},
+        {"cycle": "11", "lts": false, "releaseDate": "2021-10-04", "eol": "2027-10-12"},
+        {"cycle": "10-22h2", "lts": false, "releaseDate": "2022-10-18", "eol": "2025-10-14"},
+        {"cycle": "10", "lts": false, "releaseDate": "2015-07-29", "eol": "2025-10-14"},
+        {"cycle": "10-ltsc-2021", "lts": true, "releaseDate": "2021-11-16", "eol": "2027-01-12"},
+        {"cycle": "7", "lts": false, "releaseDate": "2009-10-22", "eol": "2020-01-14"}
+      ]
+    },
+    "esxi": {
+      "label": "VMware ESXi",
+      "source_url": "https://endoflife.date/esxi",
+      "cycles": [
+        {"cycle": "8.0", "lts": false, "releaseDate": "2022-10-11", "eol": "2027-10-11"},
+        {"cycle": "7.0", "lts": false, "releaseDate": "2020-04-02", "eol": "2025-10-02"},
+        {"cycle": "6.7", "lts": false, "releaseDate": "2018-04-17", "eol": "2022-10-15"},
+        {"cycle": "6.5", "lts": false, "releaseDate": "2016-11-15", "eol": "2022-10-15"}
+      ]
+    },
+    "mysql": {
+      "label": "Oracle MySQL",
+      "source_url": "https://endoflife.date/mysql",
+      "cycles": [
+        {"cycle": "8.4", "lts": true, "releaseDate": "2024-04-30", "eol": "2032-04-30"},
+        {"cycle": "8.0", "lts": false, "releaseDate": "2018-04-19", "eol": "2026-04-30"},
+        {"cycle": "5.7", "lts": false, "releaseDate": "2015-10-21", "eol": "2023-10-31"}
+      ]
+    },
+    "fortigate": {
+      "label": "Fortinet FortiGate (Matériel)",
+      "source_url": "https://support.fortinet.com/Information/ProductLifeCycle.aspx",
+      "cycles": [
+        {"cycle": "80D", "lts": false, "releaseDate": "2013-07-01", "eol": "2022-07-15"},
+        {"cycle": "80F", "lts": false, "releaseDate": "2020-06-01", "eol": "2029-12-31"}
+      ]
+    },
+    "draytek-vigor": {
+      "label": "DrayTek Vigor (Routeurs)",
+      "source_url": "https://www.draytek.com/support/product-life-cycle/",
+      "cycles": [
+        {"cycle": "2860", "lts": false, "releaseDate": "2013-06-01", "eol": "2021-12-31"},
+        {"cycle": "2865", "lts": false, "releaseDate": "2020-05-01", "eol": "2028-12-31"}
+      ]
+    }
+  }
+}

@@ -105,5 +105,32 @@ class InventoryTests(unittest.TestCase):
             audit.scan_network("10.0.0.0/8", timeout=0.1, max_hosts=4096)
 
 
+class ExtendedAuditTests(unittest.TestCase):
+    def test_supports_esxi_and_windows_server_aliases(self):
+        self.assertEqual(audit.product_for_os("VMware ESXi 6.5"), "esxi")
+        self.assertEqual(audit.product_for_os("esxi"), "esxi")
+        self.assertEqual(audit.product_for_os("windows-server"), "windows-server")
+
+    def test_list_os_versions_offline(self):
+        payload = audit.list_os_versions("Ubuntu", offline=True, today=date(2026, 12, 1))
+        self.assertEqual(payload["product"], "ubuntu")
+        self.assertGreaterEqual(payload["count"], 4)
+        cycles = {item["cycle"]: item["status"] for item in payload["versions"]}
+        self.assertEqual(cycles["20.04"], "Obsolète")
+        self.assertEqual(cycles["24.04"], "Support actif")
+
+    def test_loads_cidr_in_inventory_and_summarizes_ntl_reference(self):
+        ntl_csv = Path(__file__).resolve().parent / "data" / "inventaire_ntl.csv"
+        inventory = audit.load_inventory(ntl_csv)
+        self.assertEqual(len(inventory), 14)
+        rows = audit.create_report(inventory, today=date(2026, 12, 1), offline=True)
+        summary = audit.summarize_report(rows)
+        self.assertEqual(summary["status"], "critical")
+        self.assertEqual(summary["exit_code"], 2)
+        self.assertEqual(summary["summary"]["obsolete"], 10)
+        self.assertEqual(summary["summary"]["supported"], 1)
+        self.assertEqual(summary["summary"]["unknown_or_ambiguous"], 3)
+
+
 if __name__ == "__main__":
     unittest.main()

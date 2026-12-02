@@ -1,0 +1,49 @@
+{
+  "company": "NordTransit Logistics (NTL)",
+  "environment": "lab-esxi",
+  "ad_dns": {
+    "domain": "NordTransit.lan",
+    "dc_host": "192.168.10.10",
+    "ports": [53, 88, 389, 445],
+    "critical_services": ["NTDS", "DNS", "Netlogon", "Kdc"]
+  },
+  "windows": {
+    "host": "192.168.10.10",
+    "winrm_port": 5985,
+    "use_ssl": false,
+    "transport": "ntlm",
+    "user": "NordTransit\\svc_ntl_monitor"
+  },
+  "ubuntu": {
+    "host": "192.168.10.21",
+    "ssh_port": 22,
+    "user": "ntl_monitor",
+    "critical_services": ["mysql", "ssh"]
+  },
+  "mysql": {
+    "host": "192.168.10.21",
+    "port": 3306,
+    "database": "ntl_wms",
+    "user": "ntl_toolbox",
+    "connect_timeout": 5
+  },
+  "thresholds": {
+    "cpu_warn": 80.0,
+    "cpu_crit": 95.0,
+    "memory_warn": 80.0,
+    "memory_crit": 95.0,
+    "disk_warn": 80.0,
+    "disk_crit": 90.0
+  },
+  "backup": {
+    "output_dir": "backups",
+    "compress": true,
+    "csv_delimiter": ";"
+  },
+  "audit": {
+    "default_cidr": "192.168.10.0/24",
+    "inventory_csv": "data/inventaire_ntl.csv",
+    "offline_catalog": "data/eol_catalog.json"
+  },
+  "output_dir": "outputs"
+}

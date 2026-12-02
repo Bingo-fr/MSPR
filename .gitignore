@@ -1,10 +1,50 @@
+# Python
 __pycache__/
 *.py[cod]
+*$py.class
+*.egg-info/
 .venv/
-config.ini
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets & configuration locale (NE JAMAIS COMMITTER)
 .env
 .env.*
 !.env.example
-/backups/
-/exports/
+config.ini
+config/config.json
+config/*.local.json
+*.key
+*.pem
+*.pfx
+*.p12
+*.crt
+*.secret
+
+# Sauvegardes, dumps SQL, exports et sorties générées
+backups/
+exports/
 *.sql
+!infra/init_wms_db.sql
+*.sql.gz
+*.dump
+*.sha256
+logs/
+*.log
+outputs/*
+!outputs/reference/
+!outputs/reference/**
+
+# Archives temporaires (ne pas versionner de zip de code)
+*.zip
+*.tar.gz
+*.7z
+
+# Systèmes & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
