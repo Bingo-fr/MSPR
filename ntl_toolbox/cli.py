@@ -123,6 +123,11 @@ Utilisez '--help' après un sous-module (ex. 'python main.py backup --help') pou
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     args = list(sys.argv[1:] if argv is None else argv)
     if not args:
         return run_interactive_menu()
