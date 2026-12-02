@@ -1,3 +1,10 @@
 __pycache__/
 *.py[cod]
 .venv/
+config.ini
+.env
+.env.*
+!.env.example
+/backups/
+/exports/
+*.sql
