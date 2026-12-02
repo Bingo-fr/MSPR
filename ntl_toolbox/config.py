@@ -40,8 +40,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "mysql": {
         "host": "192.168.10.21",
         "port": 3306,
-        "database": "wms_ntl",
-        "user": "wms_backup",
+        "database": "ntl_wms",
+        "user": "ntl_toolbox",
         "connect_timeout": 5,
     },
     "thresholds": {

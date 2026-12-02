@@ -56,51 +56,54 @@ def run_interactive_menu(config_path: Path | None = None) -> int:
         choice = _prompt("Votre choix", "0").casefold()
         cfg_args = ["--config", str(config_path)] if config_path else []
 
-        if choice == "0":
-            print("Au revoir.")
-            return 0
-        if choice == "c":
-            print(json.dumps(sanitized_config(cfg), ensure_ascii=False, indent=2))
-        elif choice == "1":
-            code = diagnostic_cli.main([*cfg_args, "--target", "local", "--thresholds", "--timestamped"])
-            print(f"Code retour supervision : {code}")
-        elif choice == "2":
-            code = diagnostic_cli.main([*cfg_args, "--target", "ad-dns", "--timestamped"])
-            print(f"Code retour supervision : {code}")
-        elif choice == "3":
-            code = diagnostic_cli.main([*cfg_args, "--target", "mysql", "--timestamped"])
-            print(f"Code retour supervision : {code}")
-        elif choice == "4":
-            code = diagnostic_cli.main([*cfg_args, "--target", "all", "--timestamped"])
-            print(f"Code retour supervision : {code}")
-        elif choice == "5":
-            code = backup_cli.main([*cfg_args, "--timestamped", "dump"])
-            print(f"Code retour supervision : {code}")
-        elif choice == "6":
-            table = _prompt("Nom exact de la table MySQL à exporter", "articles")
-            code = backup_cli.main([*cfg_args, "--timestamped", "export-csv", "--table", table])
-            print(f"Code retour supervision : {code}")
-        elif choice == "7":
-            os_name = _prompt("Nom de l'OS (Ubuntu, Windows Server, ESXi, CentOS...)", "Ubuntu")
-            offline = _prompt("Mode hors-ligne ? (o/n)", "o").casefold() in {"o", "oui", "y", "yes"}
-            args = ["versions", "--os", os_name] + (["--offline"] if offline else [])
-            audit_obsolescence.main(args)
-        elif choice == "8":
-            inv = _prompt("Chemin du CSV d'inventaire", cfg["audit"]["inventory_csv"])
-            out_csv = _prompt("Chemin du rapport CSV de sortie", "outputs/audit_obsolescence.csv")
-            out_json = _prompt("Chemin du rapport JSON de sortie", "outputs/audit_obsolescence.json")
-            offline = _prompt("Mode hors-ligne ? (o/n)", "o").casefold() in {"o", "oui", "y", "yes"}
-            args = ["report", "--inventory", inv, "--output", out_csv, "--json-output", out_json, "--supervision-exit"]
-            if offline:
-                args.append("--offline")
-            code = audit_obsolescence.main(args)
-            print(f"Code retour supervision : {code}")
-        elif choice == "9":
-            cidr = _prompt("Plage CIDR IPv4 autorisée", cfg["audit"]["default_cidr"])
-            out_csv = _prompt("Chemin du CSV de découverte", "outputs/inventaire_scan.csv")
-            audit_obsolescence.main(["scan", "--cidr", cidr, "--output", out_csv])
-        else:
-            print("Choix non reconnu. Merci de sélectionner une option du menu.")
+        try:
+            if choice == "0":
+                print("Au revoir.")
+                return 0
+            if choice == "c":
+                print(json.dumps(sanitized_config(cfg), ensure_ascii=False, indent=2))
+            elif choice == "1":
+                code = diagnostic_cli.main([*cfg_args, "--target", "local", "--thresholds", "--timestamped"])
+                print(f"Code retour supervision : {code}")
+            elif choice == "2":
+                code = diagnostic_cli.main([*cfg_args, "--target", "ad-dns", "--timestamped"])
+                print(f"Code retour supervision : {code}")
+            elif choice == "3":
+                code = diagnostic_cli.main([*cfg_args, "--target", "mysql", "--timestamped"])
+                print(f"Code retour supervision : {code}")
+            elif choice == "4":
+                code = diagnostic_cli.main([*cfg_args, "--target", "all", "--timestamped"])
+                print(f"Code retour supervision : {code}")
+            elif choice == "5":
+                code = backup_cli.main([*cfg_args, "--timestamped", "dump"])
+                print(f"Code retour supervision : {code}")
+            elif choice == "6":
+                table = _prompt("Nom exact de la table MySQL à exporter", "expeditions")
+                code = backup_cli.main([*cfg_args, "--timestamped", "export-csv", "--table", table])
+                print(f"Code retour supervision : {code}")
+            elif choice == "7":
+                os_name = _prompt("Nom de l'OS (Ubuntu, Windows Server, ESXi, CentOS...)", "Ubuntu")
+                offline = _prompt("Mode hors-ligne ? (o/n)", "o").casefold() in {"o", "oui", "y", "yes"}
+                args = ["versions", "--os", os_name] + (["--offline"] if offline else [])
+                audit_obsolescence.main(args)
+            elif choice == "8":
+                inv = _prompt("Chemin du CSV d'inventaire", cfg["audit"]["inventory_csv"])
+                out_csv = _prompt("Chemin du rapport CSV de sortie", "outputs/audit_obsolescence.csv")
+                out_json = _prompt("Chemin du rapport JSON de sortie", "outputs/audit_obsolescence.json")
+                offline = _prompt("Mode hors-ligne ? (o/n)", "o").casefold() in {"o", "oui", "y", "yes"}
+                args = ["report", "--inventory", inv, "--output", out_csv, "--json-output", out_json, "--supervision-exit"]
+                if offline:
+                    args.append("--offline")
+                code = audit_obsolescence.main(args)
+                print(f"Code retour supervision : {code}")
+            elif choice == "9":
+                cidr = _prompt("Plage CIDR IPv4 autorisée", cfg["audit"]["default_cidr"])
+                out_csv = _prompt("Chemin du CSV de découverte", "outputs/inventaire_scan.csv")
+                audit_obsolescence.main(["scan", "--cidr", cidr, "--output", out_csv])
+            else:
+                print("Choix non reconnu. Merci de sélectionner une option du menu.")
+        except SystemExit as exc:
+            print(f"Action interrompue (code {exc.code}). Retour au menu.")
 
 
 def _print_help() -> None:

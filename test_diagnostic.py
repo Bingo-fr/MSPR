@@ -131,6 +131,47 @@ class RemoteAndThresholdTests(unittest.TestCase):
         res = remote.check_ubuntu_ssh("192.168.10.21", "", "")
         self.assertEqual(res["status"], "unknown")
 
+    def test_ubuntu_probe_code_executes_cleanly_on_linux(self):
+        import platform
+        import subprocess
+        import sys
+        from diagnostic import remote
+
+        if platform.system() != "Linux":
+            self.skipTest("Test probe Linux uniquement")
+        code = remote.build_ubuntu_probe_code(["ssh"])
+        completed = subprocess.run(
+            [sys.executable, "-"], input=code, capture_output=True, text=True, timeout=10, check=False
+        )
+        self.assertEqual(completed.returncode, 0, msg=completed.stderr)
+        payload = json.loads(completed.stdout)
+        self.assertIn("os_version", payload)
+        self.assertIn("cpu_percent", payload)
+        self.assertEqual(payload["services"][0]["name"], "ssh")
+
+    def test_windows_payload_handles_single_disk_dict_and_stopped_service(self):
+        from diagnostic import remote
+
+        ps_single_item = {
+            "os_version": "Windows Server 2022",
+            "uptime_seconds": 3600,
+            "cpu_percent": 15.0,
+            "memory_used_percent": 40.0,
+            "disks": {"device": "C:", "used_percent": 55.0},
+            "services": {"name": "DNS", "status": "Stopped"},
+        }
+        status, alerts, normalized = remote._evaluate_windows_payload(ps_single_item)
+        self.assertEqual(status, "critical")
+        self.assertIsInstance(normalized["disks"], list)
+        self.assertIsInstance(normalized["services"], list)
+        self.assertTrue(any("DNS" in a for a in alerts))
+
+    def test_sanitize_service_names_rejects_injection(self):
+        from diagnostic import remote
+
+        with self.assertRaises(ValueError):
+            remote.build_ubuntu_probe_code(["ssh; id"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -88,6 +88,30 @@ class BackupSecurityAndIntegrityTests(unittest.TestCase):
         self.assertEqual(report["exit_code"], 2)
         self.assertIn("introuvable", report["error"])
 
+    def test_backup_sql_pymysql_fallback_when_mysqldump_missing(self):
+        cursor = MagicMock()
+        cursor.fetchall.side_effect = [
+            [("expeditions", "BASE TABLE")],
+            [(1, "EXP-2026-1001", "L'entrepôt")],
+        ]
+        cursor.fetchone.return_value = ("expeditions", "CREATE TABLE `expeditions` (`id` INT)")
+        cursor.description = [("id",), ("reference",), ("note",)]
+        conn = MagicMock()
+        conn.cursor.return_value.__enter__.return_value = cursor
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with patch.object(wms_backup.shutil, "which", return_value=None), patch.object(
+                wms_backup, "_connect_mysql", return_value=conn
+            ):
+                report = wms_backup.backup_mysql_sql(
+                    "192.168.10.21", 3306, "ntl_wms", "ntl_toolbox", "secret", output_dir=tmpdir, compress=False
+                )
+            self.assertEqual(report["status"], "ok")
+            self.assertEqual(report["result"]["method"], "pymysql")
+            sql_text = Path(report["result"]["file"]).read_text(encoding="utf-8")
+            self.assertIn("CREATE TABLE `expeditions`", sql_text)
+            self.assertIn("L''entrepôt", sql_text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,11 +11,34 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import re
 import socket
 import time
 from typing import Any
 
 from .core import collect_report, compute_exit_code, evaluate_threshold
+
+SERVICE_NAME_RE = re.compile(r"^[A-Za-z0-9_@.-]+$")
+
+
+def _sanitize_service_names(services_list: list[str]) -> list[str]:
+    """Valide les noms de services avant toute commande distante (anti-injection)."""
+    cleaned: list[str] = []
+    for raw in services_list:
+        name = str(raw).strip()
+        if not name or not SERVICE_NAME_RE.match(name):
+            raise ValueError(f"Nom de service invalide : {raw!r}")
+        cleaned.append(name)
+    return cleaned
+
+
+def _ensure_list(value: Any) -> list[Any]:
+    """Normalise un résultat PowerShell ConvertTo-Json (objet unique ou tableau) en liste."""
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    return [value]
 
 
 def check_tcp_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
@@ -125,7 +148,7 @@ def check_ad_dns(
 def check_mysql(
     host: str,
     port: int = 3306,
-    database: str = "wms_ntl",
+    database: str = "ntl_wms",
     user: str = "",
     password: str = "",
     timeout: float = 5.0,
@@ -223,6 +246,49 @@ def _worst_status(*statuses: str) -> str:
     return worst
 
 
+def _evaluate_windows_payload(
+    data: dict[str, Any],
+    thresholds: dict[str, float] | None = None,
+) -> tuple[str, list[str], dict[str, Any]]:
+    """Évalue les métriques et services Windows (normalise les tableaux PowerShell d'un seul élément)."""
+    normalized = dict(data)
+    disks = _ensure_list(normalized.get("disks"))
+    services = _ensure_list(normalized.get("services"))
+    normalized["disks"] = disks
+    normalized["services"] = services
+
+    cfg_t = thresholds or {}
+    alerts: list[str] = []
+    status = "ok"
+    cpu_lvl = evaluate_threshold(
+        float(normalized.get("cpu_percent", 0)), cfg_t.get("cpu_warn", 80), cfg_t.get("cpu_crit", 95)
+    )
+    mem_lvl = evaluate_threshold(
+        float(normalized.get("memory_used_percent", 0)), cfg_t.get("memory_warn", 80), cfg_t.get("memory_crit", 95)
+    )
+    status = _worst_status(status, cpu_lvl, mem_lvl)
+    if cpu_lvl != "ok":
+        alerts.append(f"CPU {cpu_lvl.upper()} ({normalized.get('cpu_percent')}%)")
+    if mem_lvl != "ok":
+        alerts.append(f"RAM {mem_lvl.upper()} ({normalized.get('memory_used_percent')}%)")
+    for disk in disks:
+        if not isinstance(disk, dict):
+            continue
+        d_lvl = evaluate_threshold(
+            float(disk.get("used_percent", 0)), cfg_t.get("disk_warn", 80), cfg_t.get("disk_crit", 90)
+        )
+        status = _worst_status(status, d_lvl)
+        if d_lvl != "ok":
+            alerts.append(f"Disque {disk.get('device')} {d_lvl.upper()} ({disk.get('used_percent')}%)")
+    for svc in services:
+        if not isinstance(svc, dict):
+            continue
+        if str(svc.get("status", "")).casefold() != "running":
+            status = _worst_status(status, "critical")
+            alerts.append(f"Service {svc.get('name')} = {svc.get('status')}")
+    return status, alerts, normalized
+
+
 def check_windows_winrm(
     host: str,
     user: str,
@@ -244,6 +310,17 @@ def check_windows_winrm(
             "error": "Identifiants WinRM manquants (NTL_WINRM_USER / NTL_WINRM_PASSWORD).",
         }
     try:
+        services_list = _sanitize_service_names(critical_services or ["NTDS", "DNS", "Netlogon"])
+    except ValueError as exc:
+        return {
+            "name": "windows_winrm",
+            "target": f"{host}:{port}",
+            "status": "unknown",
+            "value": None,
+            "unit": None,
+            "error": str(exc),
+        }
+    try:
         import winrm  # type: ignore
     except ImportError:
         return {
@@ -255,7 +332,6 @@ def check_windows_winrm(
             "error": "Paquet 'pywinrm' non installé (pip install pywinrm).",
         }
 
-    services_list = critical_services or ["NTDS", "DNS", "Netlogon"]
     svc_ps = ",".join(f"'{s}'" for s in services_list)
     ps_script = f"""
 $os = Get-CimInstance Win32_OperatingSystem
@@ -306,34 +382,59 @@ $svcs = @({svc_ps} | ForEach-Object {{
             "error": f"Échec collecte WinRM sur {host} : {exc}",
         }
 
-    cfg_t = thresholds or {}
-    alerts: list[str] = []
-    status = "ok"
-    cpu_lvl = evaluate_threshold(float(data.get("cpu_percent", 0)), cfg_t.get("cpu_warn", 80), cfg_t.get("cpu_crit", 95))
-    mem_lvl = evaluate_threshold(float(data.get("memory_used_percent", 0)), cfg_t.get("memory_warn", 80), cfg_t.get("memory_crit", 95))
-    status = _worst_status(status, cpu_lvl, mem_lvl)
-    if cpu_lvl != "ok":
-        alerts.append(f"CPU {cpu_lvl.upper()} ({data['cpu_percent']}%)")
-    if mem_lvl != "ok":
-        alerts.append(f"RAM {mem_lvl.upper()} ({data['memory_used_percent']}%)")
-    for disk in data.get("disks") or []:
-        d_lvl = evaluate_threshold(float(disk.get("used_percent", 0)), cfg_t.get("disk_warn", 80), cfg_t.get("disk_crit", 90))
-        status = _worst_status(status, d_lvl)
-        if d_lvl != "ok":
-            alerts.append(f"Disque {disk.get('device')} {d_lvl.upper()} ({disk.get('used_percent')}%)")
-    for svc in data.get("services") or []:
-        if str(svc.get("status", "")).casefold() != "running":
-            status = _worst_status(status, "critical")
-            alerts.append(f"Service {svc.get('name')} = {svc.get('status')}")
-
+    status, alerts, normalized = _evaluate_windows_payload(data, thresholds)
     return {
         "name": "windows_winrm",
         "target": f"{host}:{port}",
         "status": status,
-        "value": data,
+        "value": normalized,
         "unit": None,
         "error": "; ".join(alerts) if alerts else None,
     }
+
+
+def build_ubuntu_probe_code(services_list: list[str]) -> str:
+    """Construit le code Python autonome exécuté sur la cible Linux via SSH."""
+    safe_services = _sanitize_service_names(services_list)
+    svc_json = json.dumps(safe_services)
+    return (
+        "import json, pathlib, shutil, subprocess, time\n"
+        "os_name = 'Linux'\n"
+        "p = pathlib.Path('/etc/os-release')\n"
+        "if p.is_file():\n"
+        "    for line in p.read_text(encoding='utf-8', errors='ignore').splitlines():\n"
+        "        if line.startswith('PRETTY_NAME='):\n"
+        "            os_name = line.split('=', 1)[1].strip().strip(chr(34))\n"
+        "uptime = float(pathlib.Path('/proc/uptime').read_text(encoding='ascii').split()[0])\n"
+        "def cpu_stat():\n"
+        "    vals = [int(x) for x in pathlib.Path('/proc/stat').read_text(encoding='ascii').splitlines()[0].split()[1:]]\n"
+        "    return sum(vals[:8]), vals[3] + (vals[4] if len(vals) > 4 else 0)\n"
+        "t1, i1 = cpu_stat(); time.sleep(0.2); t2, i2 = cpu_stat()\n"
+        "cpu_pct = round(max(0.0, min(100.0, 100.0 * (1 - (i2 - i1) / max(1, t2 - t1)))), 1)\n"
+        "mem = {}\n"
+        "for line in pathlib.Path('/proc/meminfo').read_text(encoding='ascii').splitlines():\n"
+        "    k, v = line.split(':', 1)\n"
+        "    mem[k] = int(v.split()[0])\n"
+        "mem_pct = round(100.0 * (mem['MemTotal'] - mem.get('MemAvailable', 0)) / max(1, mem['MemTotal']), 1)\n"
+        "du = shutil.disk_usage('/')\n"
+        "disk_pct = round(100.0 * du.used / max(1, du.total), 1)\n"
+        "svcs = []\n"
+        f"for s in {svc_json}:\n"
+        "    try:\n"
+        "        r = subprocess.run(['systemctl', 'is-active', s], capture_output=True, text=True)\n"
+        "        st = r.stdout.strip() or 'unknown'\n"
+        "    except OSError:\n"
+        "        st = 'unknown'\n"
+        "    svcs.append({'name': s, 'status': st})\n"
+        "print(json.dumps({\n"
+        "    'os_version': os_name,\n"
+        "    'uptime_seconds': round(uptime, 1),\n"
+        "    'cpu_percent': cpu_pct,\n"
+        "    'memory_used_percent': mem_pct,\n"
+        "    'disk_root_used_percent': disk_pct,\n"
+        "    'services': svcs\n"
+        "}))\n"
+    )
 
 
 def check_ubuntu_ssh(
@@ -357,6 +458,17 @@ def check_ubuntu_ssh(
             "error": "Identifiants SSH manquants (NTL_SSH_USER + NTL_SSH_PASSWORD ou NTL_SSH_KEY_PATH).",
         }
     try:
+        probe_code = build_ubuntu_probe_code(critical_services or ["mysql", "ssh"])
+    except ValueError as exc:
+        return {
+            "name": "ubuntu_ssh",
+            "target": f"{host}:{port}",
+            "status": "unknown",
+            "value": None,
+            "unit": None,
+            "error": str(exc),
+        }
+    try:
         import paramiko  # type: ignore
     except ImportError:
         return {
@@ -367,43 +479,6 @@ def check_ubuntu_ssh(
             "unit": None,
             "error": "Paquet 'paramiko' non installé (pip install paramiko).",
         }
-
-    services_list = critical_services or ["mysql", "ssh"]
-    svc_cmd = " ".join(services_list)
-    remote_script = f"""python3 -c '
-import json, pathlib, shutil, subprocess, time
-os_name = "Linux"
-p = pathlib.Path("/etc/os-release")
-if p.is_file():
-    for line in p.read_text().splitlines():
-        if line.startswith("PRETTY_NAME="):
-            os_name = line.split("=",1)[1].strip().strip("\"")
-uptime = float(pathlib.Path("/proc/uptime").read_text().split()[0])
-def cpu_stat():
-    vals = [int(x) for x in pathlib.Path("/proc/stat").read_text().splitlines()[0].split()[1:]]
-    return sum(vals[:8]), vals[3] + (vals[4] if len(vals)>4 else 0)
-t1, i1 = cpu_stat(); time.sleep(0.2); t2, i2 = cpu_stat()
-cpu_pct = round(100.0 * (1 - (i2-i1)/max(1, t2-t1)), 1)
-mem = {{}}
-for line in pathlib.Path("/proc/meminfo").read_text().splitlines():
-    k, v = line.split(":", 1)
-    mem[k] = int(v.split()[0])
-mem_pct = round(100.0 * (mem["MemTotal"] - mem.get("MemAvailable", 0)) / max(1, mem["MemTotal"]), 1)
-du = shutil.disk_usage("/")
-disk_pct = round(100.0 * du.used / max(1, du.total), 1)
-svcs = []
-for s in "{svc_cmd}".split():
-    r = subprocess.run(["systemctl", "is-active", s], capture_output=True, text=True)
-    svcs.append({{"name": s, "status": r.stdout.strip() or "unknown"}})
-print(json.dumps({{
-    "os_version": os_name,
-    "uptime_seconds": round(uptime, 1),
-    "cpu_percent": cpu_pct,
-    "memory_used_percent": mem_pct,
-    "disk_root_used_percent": disk_pct,
-    "services": svcs
-}}))
-'"""
 
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
@@ -419,7 +494,9 @@ print(json.dumps({{
         else:
             connect_kwargs["password"] = password
         client.connect(**connect_kwargs)
-        _, stdout, stderr = client.exec_command(remote_script, timeout=timeout + 3)
+        stdin, stdout, stderr = client.exec_command("python3 -", timeout=timeout + 3)
+        stdin.write(probe_code)
+        stdin.channel.shutdown_write()
         out = stdout.read().decode("utf-8", errors="replace").strip()
         err = stderr.read().decode("utf-8", errors="replace").strip()
         if not out:

@@ -7,9 +7,9 @@
 # =============================================================================
 set -euo pipefail
 
-DB_NAME="${NTL_DB_NAME:-ntl_wms}"
-DB_USER="${NTL_DB_USER:-ntl_toolbox}"
-DB_PASS="${NTL_DB_PASSWORD:-}"
+DB_NAME="${NTL_MYSQL_DATABASE:-${NTL_DB_NAME:-ntl_wms}}"
+DB_USER="${NTL_MYSQL_USER:-${NTL_DB_USER:-ntl_toolbox}}"
+DB_PASS="${NTL_MYSQL_PASSWORD:-${NTL_DB_PASSWORD:-}}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [[ $EUID -ne 0 ]]; then
@@ -26,6 +26,8 @@ if [[ -z "$DB_PASS" ]]; then
   echo "[ERREUR] Mot de passe vide interdit." >&2
   exit 1
 fi
+
+DB_PASS_ESC="${DB_PASS//\'/\'\'}"
 
 echo "[1/5] Mise à jour des paquets et installation de MySQL + OpenSSH + UFW..."
 apt-get update -y
@@ -44,8 +46,10 @@ mysql < "${SCRIPT_DIR}/init_wms_db.sql"
 
 echo "[4/5] Création du compte applicatif dédié '${DB_USER}' (principe de moindre privilège)..."
 mysql <<SQL
-CREATE USER IF NOT EXISTS '${DB_USER}'@'192.168.10.%' IDENTIFIED BY '${DB_PASS}';
-CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost'    IDENTIFIED BY '${DB_PASS}';
+CREATE USER IF NOT EXISTS '${DB_USER}'@'192.168.10.%' IDENTIFIED BY '${DB_PASS_ESC}';
+CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost'    IDENTIFIED BY '${DB_PASS_ESC}';
+ALTER USER '${DB_USER}'@'192.168.10.%' IDENTIFIED BY '${DB_PASS_ESC}';
+ALTER USER '${DB_USER}'@'localhost'    IDENTIFIED BY '${DB_PASS_ESC}';
 GRANT SELECT, LOCK TABLES, SHOW VIEW, TRIGGER, EVENT ON \`${DB_NAME}\`.* TO '${DB_USER}'@'192.168.10.%';
 GRANT SELECT, LOCK TABLES, SHOW VIEW, TRIGGER, EVENT ON \`${DB_NAME}\`.* TO '${DB_USER}'@'localhost';
 GRANT PROCESS ON *.* TO '${DB_USER}'@'192.168.10.%';
