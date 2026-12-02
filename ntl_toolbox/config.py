@@ -175,11 +175,11 @@ def load_config(
     cfg["ubuntu"]["password"] = os.environ.get("NTL_SSH_PASSWORD", "")
     cfg["ubuntu"]["key_path"] = os.environ.get("NTL_SSH_KEY_PATH", "")
 
-    cfg["mysql"]["host"] = _env_str("NTL_MYSQL_HOST", cfg["mysql"]["host"])
-    cfg["mysql"]["port"] = _env_int("NTL_MYSQL_PORT", int(cfg["mysql"]["port"]))
-    cfg["mysql"]["database"] = _env_str("NTL_MYSQL_DATABASE", cfg["mysql"]["database"])
-    cfg["mysql"]["user"] = _env_str("NTL_MYSQL_USER", cfg["mysql"]["user"])
-    cfg["mysql"]["password"] = os.environ.get("NTL_MYSQL_PASSWORD", "")
+    cfg["mysql"]["host"] = _env_str("NTL_MYSQL_HOST", _env_str("NTL_DB_HOST", cfg["mysql"]["host"]))
+    cfg["mysql"]["port"] = _env_int("NTL_MYSQL_PORT", _env_int("NTL_DB_PORT", int(cfg["mysql"]["port"])))
+    cfg["mysql"]["database"] = _env_str("NTL_MYSQL_DATABASE", _env_str("NTL_DB_NAME", cfg["mysql"]["database"]))
+    cfg["mysql"]["user"] = _env_str("NTL_MYSQL_USER", _env_str("NTL_DB_USER", cfg["mysql"]["user"]))
+    cfg["mysql"]["password"] = os.environ.get("NTL_MYSQL_PASSWORD") or os.environ.get("NTL_DB_PASSWORD", "")
 
     cfg["thresholds"]["cpu_warn"] = _env_float("NTL_WARN_CPU", float(cfg["thresholds"]["cpu_warn"]))
     cfg["thresholds"]["cpu_crit"] = _env_float("NTL_CRIT_CPU", float(cfg["thresholds"]["cpu_crit"]))
