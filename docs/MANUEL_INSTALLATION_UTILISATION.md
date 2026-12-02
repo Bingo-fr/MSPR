@@ -10,9 +10,9 @@
 | Composant | Minimum requis | Remarque |
 | :--- | :--- | :--- |
 | **Système d'exploitation** | Windows 10/11 / Server 2019+ **ou** Ubuntu / Debian Linux | 100 % portable |
-| **Python** | Python **3.10** ou supérieur (`python --version`) | Cocher *Add Python to PATH* sous Windows |
-| **Outils optionnels** | `nmap` (scan réseau avancé), `mysqldump` (dump SQL natif) | Des modes de secours 100 % Python sont intégrés si absents |
-| **Flux réseau requis** | TCP `53, 88, 389, 445, 5985` vers DC01/DC02 ; TCP `22, 3306` vers WMS-DB ; HTTPS `443` vers `endoflife.date` (optionnel) | Fonctionne aussi hors-ligne grâce au catalogue local |
+| **Python** | Python **3.10** ou supérieur (`python3 --version`) | Cocher *Add Python to PATH* sous Windows |
+| **Outils optionnels** | `mysqldump` (dump SQL natif), paquets `requirements.txt` (`pymysql`, `paramiko`, `pywinrm`, `dnspython`) | Le socle local, la CLI, l'audit EOL et les tests fonctionnent en bibliothèque standard pure ; un mode de secours `pymysql` est intégré si `mysqldump` est absent |
+| **Flux réseau requis** | TCP `53, 88, 389, 445, 5985` vers DC01/DC02 ; TCP `22, 3306` vers WMS-DB ; HTTPS `443` vers `endoflife.date` (optionnel) | Fonctionne aussi hors-ligne grâce à `data/eol_catalog.json` |
 
 ---
 
@@ -32,7 +32,7 @@ pip install -r requirements.txt
 ```powershell
 git clone https://github.com/Bingo-fr/MSPR.git ntl-systoolbox
 cd ntl-systoolbox
-py -m venv .venv
+py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
@@ -40,38 +40,45 @@ pip install -r requirements.txt
 
 ### Vérification de l'installation
 ```bash
-python main.py --version
-# Sortie attendue : NTL-SysToolbox v1.0.0
+python3 main.py --version
+# Sortie attendue : NTL-SysToolbox 1.0.0
 
-pytest -v
-# Sortie attendue : 13 passed
+python3 -m unittest discover -v
+# Sortie attendue : Ran 40 tests ... OK
 ```
 
 ---
 
 ## 3. Configuration et gestion des secrets
 
-1. **Copier les fichiers modèles** (ne jamais commiter `config.yaml` ni `.env` dans Git) :
+1. **Copier les fichiers modèles** (ne jamais commiter `config/config.json` ni `.env` dans Git) :
    ```bash
-   cp config.yaml.example config.yaml
+   cp config/config.example.json config/config.json
    cp .env.example .env
    ```
-2. **Adapter `config.yaml`** si les IP, le domaine AD (`NordTransit.lan`) ou les seuils d'alerte (`80 %` WARN / `90 %` CRIT) diffèrent.
+2. **Adapter `config/config.json`** si les IP, le domaine AD (`NordTransit.lan`) ou les seuils d'alerte (`80 %` WARN / `90-95 %` CRIT) diffèrent.
 3. **Renseigner les identifiants dans `.env`** (ou directement en variables d'environnement système) :
    ```ini
-   NTL_DB_HOST=192.168.10.21
-   NTL_DB_NAME=ntl_wms
-   NTL_DB_USER=ntl_toolbox
-   NTL_DB_PASSWORD=<mot_de_passe_mysql>
-
-   NTL_WINRM_USER=Administrateur
+   NTL_AD_DOMAIN=NordTransit.lan
+   NTL_DC01_HOST=192.168.10.10
+   NTL_WINRM_USER=NordTransit\svc_ntl_monitor
    NTL_WINRM_PASSWORD=<mot_de_passe_winrm>
 
-   NTL_SSH_USER=ntladmin
+   NTL_UBUNTU_HOST=192.168.10.21
+   NTL_SSH_USER=ntl_monitor
    NTL_SSH_PASSWORD=<mot_de_passe_ssh>
    # Ou par clé privée : NTL_SSH_KEY_PATH=/chemin/vers/id_ed25519
+
+   NTL_MYSQL_HOST=192.168.10.21
+   NTL_MYSQL_DATABASE=ntl_wms
+   NTL_MYSQL_USER=ntl_toolbox
+   NTL_MYSQL_PASSWORD=<mot_de_passe_mysql>
    ```
-> Toute variable `NTL_*` définie dans l'environnement surcharge automatiquement `config.yaml`.
+4. **Contrôler la configuration active (mots de passe masqués)** :
+   ```bash
+   python3 main.py config-check
+   ```
+> Toute variable `NTL_*` (et les alias `NTL_DB_*`) définie dans `.env` ou dans l'environnement système surcharge automatiquement `config/config.json`.
 
 ---
 
@@ -79,38 +86,41 @@ pytest -v
 
 Lancer simplement l'outil sans argument :
 ```bash
-python main.py
+python3 main.py
+# Sous Windows : py -3 main.py
 ```
 
-Le menu interactif s'affiche et vous guide pas à pas (navigation avec les flèches `↑`/`↓` et `Entrée`) :
-1. **Module Diagnostic** : AD/DNS (`DC01`/`DC02`), MySQL (`WMS-DB`), métriques Windows Server (WinRM), métriques Ubuntu (SSH ou local), ou diagnostic complet du siège.
-2. **Module Sauvegarde WMS** : sauvegarde complète de la base au format `.sql` / `.sql.gz`, ou export d'une table choisie au format `.csv` (Excel/LibreOffice).
-3. **Module Audit d'obsolescence** : scan d'une plage CIDR, consultation des versions/dates EOL d'un OS, ou audit complet d'un inventaire CSV.
-4. **Afficher la configuration active** : contrôle visuel des paramètres chargés (les mots de passe ne sont jamais affichés).
+Le menu interactif numéroté vous guide pas à pas :
+1. **Module 1 — Diagnostic** : local (services + métriques), `AD/DNS` (`DC01`), `MySQL` (`WMS-DB`), ou diagnostic complet (`AD/DNS`, `MySQL`, `Windows WinRM`, `Ubuntu SSH`).
+2. **Module 2 — Sauvegarde WMS** : dump SQL complet horodaté (`.sql.gz` + `.sha256`), ou export CSV d'une table choisie (ex. `expeditions`).
+3. **Module 3 — Audit d'obsolescence** : lister les versions/dates EOL d'un OS, auditer un inventaire CSV (`data/inventaire_ntl.csv`), ou scanner une plage IPv4 autorisée.
+4. **Option `c`** : afficher la configuration active (mots de passe systématiquement masqués par `***`).
 
 ---
 
 ## 5. Utilisation — Mode Commande Directe (supervision Zabbix / tâches planifiées)
 
-Toutes les fonctions sont aussi appelables directement en ligne de commande (ajouter `--json` pour une sortie purement JSON sur `stdout`) :
+Toutes les fonctionnalités sont appelables en mode non interactif avec sortie JSON horodatée et codes retour supervision :
 
 ```bash
-# Module 1 — Diagnostic
-python main.py diagnostic ad-dns
-python main.py diagnostic mysql
-python main.py diagnostic windows --host 192.168.10.10
-python main.py diagnostic ubuntu --host 192.168.10.21
-python main.py diagnostic all --json
+# Module 1 — Diagnostic (local et distant)
+python3 main.py diagnostic --target local --thresholds --timestamped
+python3 main.py diagnostic --target ad-dns --timestamped
+python3 main.py diagnostic --target mysql --timestamped
+python3 main.py diagnostic --target windows --timestamped
+python3 main.py diagnostic --target ubuntu --timestamped
+python3 main.py diagnostic --target all --timestamped
 
-# Module 2 — Sauvegarde WMS
-python main.py backup sql
-python main.py backup sql --mode python --no-compress
-python main.py backup csv --table expeditions
+# Module 2 — Sauvegarde MySQL WMS-DB
+python3 main.py backup tables
+python3 main.py backup --timestamped dump
+python3 main.py backup --timestamped dump --no-compress
+python3 main.py backup --timestamped export-csv --table expeditions
 
 # Module 3 — Audit d'obsolescence
-python main.py obsolescence scan --cidr 192.168.10.0/24
-python main.py obsolescence eol ubuntu
-python main.py obsolescence audit-csv --csv data/inventaire_ntl.csv
+python3 main.py audit versions --os "Windows Server" --offline
+python3 main.py audit report --inventory data/inventaire_ntl.csv --output outputs/audit_ntl.csv --json-output outputs/audit_ntl.json --offline --supervision-exit
+python3 main.py audit scan --cidr 192.168.10.0/24 --output outputs/inventaire_scan.csv
 ```
 
 ### Interprétation des codes retour (Zabbix / Cron)
@@ -118,9 +128,9 @@ python main.py obsolescence audit-csv --csv data/inventaire_ntl.csv
 | Code retour | Statut | Signification |
 | :---: | :---: | :--- |
 | **`0`** | `OK` | Tous les contrôles / sauvegardes / audits sont conformes |
-| **`1`** | `WARNING` | Seuil d'alerte atteint (>= 80 %), fin de vie < 6 mois ou donnée incomplète |
-| **`2`** | `CRITICAL` | Service critique indisponible, échec sauvegarde ou composant obsolète détecté |
-| **`3`** | `UNKNOWN` | Erreur inattendue ou configuration incomplète |
+| **`1`** | `WARNING` / `degraded` | Seuil d'alerte atteint (>= 80 %), fin de vie sous 90 jours ou donnée incomplète |
+| **`2`** | `CRITICAL` / `error` | Service critique indisponible, échec sauvegarde ou composant obsolète détecté |
+| **`3`** | `UNKNOWN` | Configuration ou prérequis manquant (ex. identifiants ou dépendance absente) |
 
 ---
 
@@ -128,15 +138,14 @@ python main.py obsolescence audit-csv --csv data/inventaire_ntl.csv
 
 | Dossier | Contenu généré |
 | :--- | :--- |
-| `outputs/` | Rapports JSON horodatés (`<module>_<action>_YYYYMMDD_HHMMSS.json`) |
-| `outputs/backups/` | Archives SQL (`ntl_wms_YYYYMMDD_HHMMSS.sql.gz`), exports CSV (`ntl_wms_<table>_*.csv`) et fichiers d'intégrité `.sha256` |
+| `outputs/` | Rapports JSON horodatés (`diagnostic_<target>_YYYYMMDD_HHMMSS.json`, `backup_<cmd>_*.json`, exports d'audit) |
+| `backups/` | Dumps SQL (`ntl_wms_dump_YYYYMMDD_HHMMSS.sql.gz`), exports CSV (`ntl_wms_<table>_*.csv`) et fichiers d'intégrité `.sha256` |
 | `outputs/reference/` | Exécution de référence de l'audit d'obsolescence NTL (`.md`, `.csv`, `.json`) |
-| `logs/` | Journal technique d'exécution (`ntl_systoolbox.log`, sans aucun mot de passe) |
 
 ---
 
 ## 7. Dépannage rapide
 
-- **Erreur WinRM (`Connection refused` / `401`) :** vérifier que `setup_dc01_winrm.ps1` a bien été exécuté sur `DC01` (port TCP `5985` ouvert) et que `NTL_WINRM_USER`/`NTL_WINRM_PASSWORD` sont corrects.
-- **Erreur MySQL (`Access denied` ou timeout) :** vérifier `bind-address = 0.0.0.0` dans `/etc/mysql/mysql.conf.d/mysqld.cnf` et la règle UFW port `3306` sur `WMS-DB`.
-- **Mode hors-ligne pour l'audit EOL :** ajouter `--offline` (l'outil bascule aussi automatiquement sur `data/eol_catalog.json` si Internet est indisponible).
+- **Erreur WinRM (`Connection refused` / `401`) :** vérifier que `infra/setup_dc01_winrm.ps1` a bien été exécuté sur `DC01` (port TCP `5985` ouvert) et que `NTL_WINRM_USER`/`NTL_WINRM_PASSWORD` sont corrects.
+- **Erreur MySQL (`Access denied` ou timeout) :** vérifier `bind-address = 0.0.0.0` dans `/etc/mysql/mysql.conf.d/mysqld.cnf`, l'exécution de `infra/setup_wms_db_ubuntu.sh` et la règle UFW port `3306` sur `WMS-DB`.
+- **Mode hors-ligne pour l'audit EOL :** ajouter `--offline` pour interroger directement le catalogue local `data/eol_catalog.json`.

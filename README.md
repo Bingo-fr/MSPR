@@ -84,7 +84,7 @@ python3 main.py backup tables
 python3 main.py backup --timestamped dump
 
 # Export CSV d'une table spécifique (UTF-8 BOM, séparateur ';', .sha256)
-python3 main.py backup --timestamped export-csv --table articles
+python3 main.py backup --timestamped export-csv --table expeditions
 ```
 
 ### Module 3 — Audit d'obsolescence (`audit_obsolescence.py`)

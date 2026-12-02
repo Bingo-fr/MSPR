@@ -56,16 +56,17 @@ Pour reproduire fidèlement le siège social de **NordTransit Logistics (Lille)*
 
 ### Étape C — Validation depuis le poste d'exploitation `NTL-TOOLBOX`
 ```bash
-cp config.yaml.example config.yaml
+cp config/config.example.json config/config.json
 cp .env.example .env
 # Renseigner les mots de passe dans .env (jamais commité)
-python main.py diagnostic all
-python main.py backup sql
-python main.py backup csv --table expeditions
-python main.py obsolescence scan --cidr 192.168.10.0/24
+python3 main.py config-check
+python3 main.py diagnostic --target all --timestamped
+python3 main.py backup --timestamped dump
+python3 main.py backup --timestamped export-csv --table expeditions
+python3 main.py audit scan --cidr 192.168.10.0/24 --output outputs/inventaire_scan.csv
 ```
 
 ### Étape D — Captures à prévoir pour la soutenance (Plan B démo)
 - Capture ESXi montrant les VMs allumées et le réseau `192.168.10.0/24`.
-- Capture de `python main.py` (menu interactif + exécution réelle des 3 modules sur `DC01` et `WMS-DB`).
-- Capture des fichiers générés dans `outputs/` (JSON horodatés, `.sql.gz`, `.sha256`, `.csv`, rapport d'obsolescence).
+- Capture de `python3 main.py` (menu interactif + exécution réelle des 3 modules sur `DC01` et `WMS-DB`).
+- Capture des fichiers générés dans `outputs/` et `backups/` (JSON horodatés, `.sql.gz`, `.sha256`, `.csv`, rapport d'obsolescence).
