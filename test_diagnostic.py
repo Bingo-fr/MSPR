@@ -72,5 +72,65 @@ class ReportAndCliTests(unittest.TestCase):
         self.assertEqual(json.loads(output.getvalue()), report)
 
 
+class RemoteAndThresholdTests(unittest.TestCase):
+    def test_thresholds_mark_high_cpu_as_critical(self):
+        metric_result = [{"name": "cpu", "status": "ok", "value": 97.5, "unit": "percent", "error": None}]
+        with patch.object(core, "collect_metrics", return_value=metric_result):
+            report = core.collect_report(
+                metrics=["cpu"],
+                include_services=False,
+                thresholds={"cpu_warn": 80.0, "cpu_crit": 95.0},
+            )
+        self.assertEqual(report["status"], "critical")
+        self.assertEqual(report["exit_code"], 2)
+        self.assertEqual(report["checks"][0]["status"], "critical")
+
+    def test_write_json_creates_parent_directories(self):
+        import tempfile
+        from pathlib import Path
+        from diagnostic.output import write_json
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            target = Path(tmpdir) / "nested" / "sub" / "report.json"
+            write_json(target, {"status": "ok"})
+            self.assertTrue(target.is_file())
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["status"], "ok")
+
+    def test_check_ad_dns_ok_when_ports_and_dns_succeed(self):
+        from diagnostic import remote
+
+        with patch.object(
+            remote, "check_tcp_port", return_value={"port": 53, "open": True, "latency_ms": 1.2, "error": None}
+        ), patch.object(
+            remote,
+            "resolve_dns",
+            return_value={"domain": "NordTransit.lan", "ok": True, "a_records": ["192.168.10.10"], "error": None},
+        ):
+            res = remote.check_ad_dns("192.168.10.10", "NordTransit.lan", ports=[53, 88, 389, 445])
+        self.assertEqual(res["status"], "ok")
+        self.assertIsNone(res["error"])
+
+    def test_check_mysql_critical_when_port_closed(self):
+        from diagnostic import remote
+
+        with patch.object(
+            remote, "check_tcp_port", return_value={"port": 3306, "open": False, "latency_ms": None, "error": "refused"}
+        ):
+            res = remote.check_mysql("192.168.10.21", 3306, "wms_ntl", "wms_backup", "secret")
+        self.assertEqual(res["status"], "critical")
+
+    def test_check_winrm_unknown_without_credentials(self):
+        from diagnostic import remote
+
+        res = remote.check_windows_winrm("192.168.10.10", "", "")
+        self.assertEqual(res["status"], "unknown")
+
+    def test_check_ubuntu_ssh_unknown_without_credentials(self):
+        from diagnostic import remote
+
+        res = remote.check_ubuntu_ssh("192.168.10.21", "", "")
+        self.assertEqual(res["status"], "unknown")
+
+
 if __name__ == "__main__":
     unittest.main()

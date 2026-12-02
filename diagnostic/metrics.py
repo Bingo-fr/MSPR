@@ -109,9 +109,10 @@ def _windows_memory() -> tuple[dict[str, int | float], str]:
             ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
         ]
 
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     status = MemoryStatus()
     status.dwLength = ctypes.sizeof(status)
-    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+    if not kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
         raise ctypes.WinError(ctypes.get_last_error())
     total = int(status.ullTotalPhys)
     available = int(status.ullAvailPhys)

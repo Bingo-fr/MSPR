@@ -13,6 +13,7 @@ def render_json(report: dict[str, Any]) -> str:
 
 
 def write_json(path: Path, report: dict[str, Any]) -> None:
-    """Écrit le rapport JSON dans un fichier UTF-8."""
+    """Écrit le rapport JSON dans un fichier UTF-8 (crée les dossiers parents si besoin)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="\n") as destination:
         destination.write(render_json(report))
