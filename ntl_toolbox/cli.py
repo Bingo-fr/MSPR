@@ -19,8 +19,10 @@ def sanitized_config(cfg: dict[str, Any]) -> dict[str, Any]:
     """Retourne une copie de la configuration sans jamais exposer aucun mot de passe."""
     clean = json.loads(json.dumps(cfg))
     for section in ("windows", "ubuntu", "mysql"):
-        if section in clean and isinstance(clean[section], dict) and "password" in clean[section]:
-            clean[section]["password"] = "***" if clean[section]["password"] else "<non défini>"
+        if section in clean and isinstance(clean[section], dict):
+            for key in ("password", "diag_password"):
+                if key in clean[section]:
+                    clean[section][key] = "***" if clean[section][key] else "<non défini>"
     return clean
 
 
@@ -78,7 +80,7 @@ def run_interactive_menu(config_path: Path | None = None) -> int:
                 code = backup_cli.main([*cfg_args, "--timestamped", "dump"])
                 print(f"Code retour supervision : {code}")
             elif choice == "6":
-                table = _prompt("Nom exact de la table MySQL à exporter", "expeditions")
+                table = _prompt("Nom exact de la table MySQL à exporter", "produits")
                 code = backup_cli.main([*cfg_args, "--timestamped", "export-csv", "--table", table])
                 print(f"Code retour supervision : {code}")
             elif choice == "7":

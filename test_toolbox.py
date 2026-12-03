@@ -14,18 +14,24 @@ class ToolboxConfigAndCliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             dotenv = Path(tmpdir) / ".env"
             dotenv.write_text(
-                "NTL_AD_DOMAIN=NordTransit.lan\nNTL_MYSQL_PASSWORD=super_secret_test\n",
+                "NTL_AD_DOMAIN=NordTransit.lan\n"
+                "NTL_DB_BACKUP_PASSWORD=super_secret_backup\n"
+                "NTL_DB_DIAG_PASSWORD=super_secret_diag\n",
                 encoding="utf-8",
             )
             with patch.dict(os.environ, {}, clear=False):
-                os.environ.pop("NTL_MYSQL_PASSWORD", None)
-                os.environ.pop("NTL_AD_DOMAIN", None)
+                for key in ("NTL_MYSQL_PASSWORD", "NTL_DB_PASSWORD", "NTL_DB_BACKUP_PASSWORD", "NTL_DB_DIAG_PASSWORD", "NTL_AD_DOMAIN"):
+                    os.environ.pop(key, None)
                 cfg = config.load_config(dotenv_path=dotenv)
                 self.assertEqual(cfg["ad_dns"]["domain"], "NordTransit.lan")
-                self.assertEqual(cfg["mysql"]["password"], "super_secret_test")
+                self.assertEqual(cfg["mysql"]["database"], "wms")
+                self.assertEqual(cfg["mysql"]["password"], "super_secret_backup")
+                self.assertEqual(cfg["mysql"]["diag_password"], "super_secret_diag")
                 clean = cli.sanitized_config(cfg)
                 self.assertEqual(clean["mysql"]["password"], "***")
-                self.assertNotIn("super_secret_test", json.dumps(clean))
+                self.assertEqual(clean["mysql"]["diag_password"], "***")
+                self.assertNotIn("super_secret_backup", json.dumps(clean))
+                self.assertNotIn("super_secret_diag", json.dumps(clean))
 
     def test_main_config_check_outputs_valid_json(self):
         out = io.StringIO()

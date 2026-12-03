@@ -148,7 +148,7 @@ def check_ad_dns(
 def check_mysql(
     host: str,
     port: int = 3306,
-    database: str = "ntl_wms",
+    database: str = "wms",
     user: str = "",
     password: str = "",
     timeout: float = 5.0,
@@ -576,13 +576,15 @@ def run_remote_diagnostic(
             )
         elif target == "mysql":
             db = config["mysql"]
+            diag_pwd = db.get("diag_password") or db.get("password", "")
+            diag_usr = db.get("diag_user", "") if db.get("diag_password") else db.get("user", "")
             checks.append(
                 check_mysql(
                     host=db["host"],
                     port=int(db["port"]),
                     database=db["database"],
-                    user=db.get("user", ""),
-                    password=db.get("password", ""),
+                    user=diag_usr,
+                    password=diag_pwd,
                     timeout=timeout,
                 )
             )
