@@ -17,14 +17,15 @@
   "ubuntu": {
     "host": "192.168.10.21",
     "ssh_port": 22,
-    "user": "ntl_monitor",
-    "critical_services": ["mysql", "ssh"]
+    "user": "user",
+    "critical_services": ["mariadb", "ssh"]
   },
   "mysql": {
     "host": "192.168.10.21",
     "port": 3306,
-    "database": "ntl_wms",
-    "user": "ntl_toolbox",
+    "database": "wms",
+    "user": "ntl_backup",
+    "diag_user": "ntl_diag",
     "connect_timeout": 5
   },
   "thresholds": {

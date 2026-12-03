@@ -34,14 +34,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "ubuntu": {
         "host": "192.168.10.21",
         "ssh_port": 22,
-        "user": "ntl_monitor",
-        "critical_services": ["mysql", "ssh"],
+        "user": "user",
+        "critical_services": ["mariadb", "ssh"],
     },
     "mysql": {
         "host": "192.168.10.21",
         "port": 3306,
-        "database": "ntl_wms",
-        "user": "ntl_toolbox",
+        "database": "wms",
+        "user": "ntl_backup",
+        "diag_user": "ntl_diag",
         "connect_timeout": 5,
     },
     "thresholds": {
@@ -178,8 +179,17 @@ def load_config(
     cfg["mysql"]["host"] = _env_str("NTL_MYSQL_HOST", _env_str("NTL_DB_HOST", cfg["mysql"]["host"]))
     cfg["mysql"]["port"] = _env_int("NTL_MYSQL_PORT", _env_int("NTL_DB_PORT", int(cfg["mysql"]["port"])))
     cfg["mysql"]["database"] = _env_str("NTL_MYSQL_DATABASE", _env_str("NTL_DB_NAME", cfg["mysql"]["database"]))
-    cfg["mysql"]["user"] = _env_str("NTL_MYSQL_USER", _env_str("NTL_DB_USER", cfg["mysql"]["user"]))
-    cfg["mysql"]["password"] = os.environ.get("NTL_MYSQL_PASSWORD") or os.environ.get("NTL_DB_PASSWORD", "")
+    cfg["mysql"]["user"] = _env_str(
+        "NTL_DB_BACKUP_USER",
+        _env_str("NTL_MYSQL_USER", _env_str("NTL_DB_USER", cfg["mysql"]["user"])),
+    )
+    cfg["mysql"]["password"] = (
+        os.environ.get("NTL_DB_BACKUP_PASSWORD")
+        or os.environ.get("NTL_MYSQL_PASSWORD")
+        or os.environ.get("NTL_DB_PASSWORD", "")
+    )
+    cfg["mysql"]["diag_user"] = _env_str("NTL_DB_DIAG_USER", cfg["mysql"].get("diag_user", "ntl_diag"))
+    cfg["mysql"]["diag_password"] = os.environ.get("NTL_DB_DIAG_PASSWORD", "")
 
     cfg["thresholds"]["cpu_warn"] = _env_float("NTL_WARN_CPU", float(cfg["thresholds"]["cpu_warn"]))
     cfg["thresholds"]["cpu_crit"] = _env_float("NTL_CRIT_CPU", float(cfg["thresholds"]["cpu_crit"]))

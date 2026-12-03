@@ -5,7 +5,7 @@
 - **Aucun secret en clair** (mots de passe, clés privées SSH, certificats, fichiers `.env`, `config.ini`, `config/config.json`, dumps `.sql`/`.sql.gz`, exports CSV métier) ne doit être committé dans ce dépôt.
 - Les secrets sont injectés exclusivement par variables d'environnement ou fichier `.env` local (exclu via `.gitignore`).
 - Lors de l'exécution de `mysqldump` / `mysql`, les identifiants ne sont jamais passés en argument de ligne de commande (utilisation de `MYSQL_PWD` ou fichier temporaire supprimé immédiatement).
-- Le compte MySQL dédié (`ntl_toolbox`) applique le principe de moindre privilège (`SELECT, LOCK TABLES, SHOW VIEW, TRIGGER, EVENT, PROCESS`).
+- Les comptes MariaDB/MySQL dédiés appliquent le principe de moindre privilège : `ntl_backup` (`SELECT, LOCK TABLES, SHOW VIEW, TRIGGER, EVENT ON wms.*`) pour la sauvegarde et `ntl_diag` (`SELECT ON wms.*` uniquement) pour le diagnostic.
 
 ## Réseau & Audit
 
