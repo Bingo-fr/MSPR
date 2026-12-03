@@ -41,17 +41,17 @@ pip install -r requirements.txt
 ### Vérification de l'installation
 ```bash
 python3 main.py --version
-# Sortie attendue : NTL-SysToolbox 1.0.0
+# Sortie attendue : NTL-SysToolbox 1.1.0
 
 python3 -m unittest discover -v
-# Sortie attendue : Ran 40 tests ... OK
+# Sortie attendue : Ran 53 tests ... OK
 ```
 
 ---
 
 ## 3. Configuration et gestion des secrets
 
-1. **Copier les fichiers modèles** (ne jamais commiter `config/config.json` ni `.env` dans Git) :
+1. **Copier les fichiers modèles** (ne jamais commiter `config/config.json`, `config.ini` ni `.env` dans Git) :
    ```bash
    cp config/config.example.json config/config.json
    cp .env.example .env
@@ -65,20 +65,22 @@ python3 -m unittest discover -v
    NTL_WINRM_PASSWORD=<mot_de_passe_winrm>
 
    NTL_UBUNTU_HOST=192.168.10.21
-   NTL_SSH_USER=ntl_monitor
+   NTL_SSH_USER=user
    NTL_SSH_PASSWORD=<mot_de_passe_ssh>
    # Ou par clé privée : NTL_SSH_KEY_PATH=/chemin/vers/id_ed25519
 
    NTL_MYSQL_HOST=192.168.10.21
-   NTL_MYSQL_DATABASE=ntl_wms
-   NTL_MYSQL_USER=ntl_toolbox
-   NTL_MYSQL_PASSWORD=<mot_de_passe_mysql>
+   NTL_MYSQL_DATABASE=wms
+   NTL_DB_BACKUP_USER=ntl_backup
+   NTL_DB_BACKUP_PASSWORD=<mot_de_passe_backup>
+   NTL_DB_DIAG_USER=ntl_diag
+   NTL_DB_DIAG_PASSWORD=<mot_de_passe_diag>
    ```
 4. **Contrôler la configuration active (mots de passe masqués)** :
    ```bash
    python3 main.py config-check
    ```
-> Toute variable `NTL_*` (et les alias `NTL_DB_*`) définie dans `.env` ou dans l'environnement système surcharge automatiquement `config/config.json`.
+> Toute variable `NTL_*` définie dans `.env` ou dans l'environnement système surcharge automatiquement `config/config.json`.
 
 ---
 
@@ -91,8 +93,8 @@ python3 main.py
 ```
 
 Le menu interactif numéroté vous guide pas à pas :
-1. **Module 1 — Diagnostic** : local (services + métriques), `AD/DNS` (`DC01`), `MySQL` (`WMS-DB`), ou diagnostic complet (`AD/DNS`, `MySQL`, `Windows WinRM`, `Ubuntu SSH`).
-2. **Module 2 — Sauvegarde WMS** : dump SQL complet horodaté (`.sql.gz` + `.sha256`), ou export CSV d'une table choisie (ex. `expeditions`).
+1. **Module 1 — Diagnostic** : local (services + métriques), `AD/DNS` (`DC01`), `MariaDB/MySQL` (`WMS-DB`), ou diagnostic complet (`AD/DNS`, `MySQL`, `Windows WinRM`, `Ubuntu SSH`).
+2. **Module 2 — Sauvegarde WMS** : dump SQL complet horodaté (`.sql.gz` + `.sha256`), ou export CSV d'une table choisie (ex. `produits`, `commandes`, `stock`).
 3. **Module 3 — Audit d'obsolescence** : lister les versions/dates EOL d'un OS, auditer un inventaire CSV (`data/inventaire_ntl.csv`), ou scanner une plage IPv4 autorisée.
 4. **Option `c`** : afficher la configuration active (mots de passe systématiquement masqués par `***`).
 
@@ -111,11 +113,11 @@ python3 main.py diagnostic --target windows --timestamped
 python3 main.py diagnostic --target ubuntu --timestamped
 python3 main.py diagnostic --target all --timestamped
 
-# Module 2 — Sauvegarde MySQL WMS-DB
+# Module 2 — Sauvegarde MariaDB/MySQL WMS-DB (base wms)
 python3 main.py backup tables
 python3 main.py backup --timestamped dump
 python3 main.py backup --timestamped dump --no-compress
-python3 main.py backup --timestamped export-csv --table expeditions
+python3 main.py backup --timestamped export-csv --table produits
 
 # Module 3 — Audit d'obsolescence
 python3 main.py audit versions --os "Windows Server" --offline
